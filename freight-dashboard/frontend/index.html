@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Frete Spot</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f4f6f9;
+      color: #2d3748;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #1a3a5c;
+      color: #fff;
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    header h1 { font-size: 1.4rem; font-weight: 600; }
+    header small { opacity: 0.7; font-size: 0.8rem; }
+
+    main { padding: 1.5rem 2rem; max-width: 1200px; margin: 0 auto; }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 0.5rem 1.2rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    button:hover:not(:disabled) { background: #1d4ed8; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    #status {
+      font-size: 0.85rem;
+      color: #6b7280;
+    }
+
+    /* Summary cards */
+    .cards {
+      display: flex;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .card {
+      background: #fff;
+      border-radius: 8px;
+      padding: 1rem 1.5rem;
+      flex: 1;
+      min-width: 160px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    }
+    .card-label { font-size: 0.78rem; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em; }
+    .card-value { font-size: 1.5rem; font-weight: 700; color: #1a3a5c; margin-top: 0.25rem; }
+
+    /* Table */
+    .table-wrapper {
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    thead th {
+      background: #f8fafc;
+      text-align: left;
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      color: #374151;
+      border-bottom: 1px solid #e5e7eb;
+      white-space: nowrap;
+    }
+    tbody tr { border-bottom: 1px solid #f3f4f6; transition: background 0.15s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #f0f7ff; }
+    tbody td { padding: 0.65rem 1rem; vertical-align: middle; }
+    .valor { font-weight: 600; color: #15803d; }
+    .badge {
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      background: #dbeafe;
+      color: #1d4ed8;
+    }
+
+    /* States */
+    .state-box {
+      padding: 3rem 2rem;
+      text-align: center;
+      color: #9ca3af;
+    }
+    .state-box.error { color: #dc2626; }
+    .state-box svg { margin-bottom: 0.5rem; }
+    .state-box p { font-size: 0.9rem; }
+
+    .spinner {
+      display: inline-block;
+      width: 1.25rem; height: 1.25rem;
+      border: 3px solid #e5e7eb;
+      border-top-color: #2563eb;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 0.4rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .warning-banner {
+      background: #fef9c3;
+      border: 1px solid #fde047;
+      color: #854d0e;
+      border-radius: 6px;
+      padding: 0.5rem 1rem;
+      font-size: 0.82rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Dashboard Frete Spot</h1>
+    <small id="lastUpdate">Não carregado</small>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <button id="btnAtualizar" onclick="carregarDados()">&#8635; Atualizar</button>
+    <span id="status"></span>
+  </div>
+
+  <div class="warning-banner" id="warnBanner"></div>
+
+  <div class="cards">
+    <div class="card">
+      <div class="card-label">Registros</div>
+      <div class="card-value" id="cardTotal">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Valor Total Frete</div>
+      <div class="card-value" id="cardTotal_valor">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Ticket Médio</div>
+      <div class="card-value" id="cardMedia">—</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Transportadoras</div>
+      <div class="card-value" id="cardTransp">—</div>
+    </div>
+  </div>
+
+  <div class="table-wrapper" id="tableWrapper">
+    <div class="state-box">
+      <p>Clique em <strong>Atualizar</strong> para carregar os dados.</p>
+    </div>
+  </div>
+</main>
+
+<script>
+  // ─── Config ────────────────────────────────────────────────────────────────
+  // The Flow URL lives only on the backend. The frontend talks to our proxy.
+  const API_BASE  = 'http://localhost:3001';
+  const API_KEY   = ''; // Set this if your deployment uses browser-side auth
+                         // For internal networks a firewall/VPN is preferred — leave empty.
+
+  // ─── State ─────────────────────────────────────────────────────────────────
+  let isLoading = false;
+
+  // ─── Helpers ───────────────────────────────────────────────────────────────
+  const brl = (n) => new Intl.NumberFormat('pt-BR', {
+    style: 'currency', currency: 'BRL'
+  }).format(n);
+
+  const fmt = (s) => s ?? '—';
+  const fmtDate = (s) => {
+    if (!s) return '—';
+    const [y, m, d] = s.split('-');
+    return d ? `${d}/${m}/${y}` : s;
+  };
+
+  function setStatus(msg, isError = false) {
+    const el = document.getElementById('status');
+    el.textContent = msg;
+    el.style.color = isError ? '#dc2626' : '#6b7280';
+  }
+
+  function setLoading(loading) {
+    isLoading = loading;
+    const btn = document.getElementById('btnAtualizar');
+    btn.disabled = loading;
+    btn.innerHTML = loading
+      ? '<span class="spinner"></span>Carregando...'
+      : '&#8635; Atualizar';
+    if (loading) setStatus('Buscando dados...');
+  }
+
+  // ─── Summary cards ─────────────────────────────────────────────────────────
+  function updateCards(records) {
+    document.getElementById('cardTotal').textContent = records.length;
+
+    const total = records.reduce((s, r) => s + (r.valor_frete ?? 0), 0);
+    document.getElementById('cardTotal_valor').textContent = brl(total);
+
+    const media = records.length ? total / records.length : 0;
+    document.getElementById('cardMedia').textContent = brl(media);
+
+    const transportadoras = new Set(records.map(r => r.transportadora).filter(Boolean));
+    document.getElementById('cardTransp').textContent = transportadoras.size || '—';
+  }
+
+  // ─── Table rendering ───────────────────────────────────────────────────────
+  function renderTable(records) {
+    if (!records.length) {
+      document.getElementById('tableWrapper').innerHTML =
+        '<div class="state-box"><p>Nenhum registro encontrado.</p></div>';
+      return;
+    }
+
+    const escape = (s) => String(s ?? '')
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+    const rows = records.map(r => `
+      <tr>
+        <td>${escape(fmt(r.transportadora))}</td>
+        <td>${escape(fmt(r.destino))}</td>
+        <td>${escape(fmt(r.origem))}</td>
+        <td class="valor">${r.valor_frete != null ? brl(r.valor_frete) : '—'}</td>
+        <td>${r.peso != null ? r.peso.toLocaleString('pt-BR') + ' kg' : '—'}</td>
+        <td><span class="badge">${escape(fmt(r.solicitante))}</span></td>
+        <td>${escape(fmt(r.centro_custo))}</td>
+        <td>${fmtDate(r.data_embarque)}</td>
+      </tr>`).join('');
+
+    document.getElementById('tableWrapper').innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>Transportadora</th>
+            <th>Destino</th>
+            <th>Origem</th>
+            <th>Valor Frete</th>
+            <th>Peso</th>
+            <th>Solicitante</th>
+            <th>Centro de Custo</th>
+            <th>Data Embarque</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>`;
+  }
+
+  // ─── Validation warnings ───────────────────────────────────────────────────
+  function showWarnings(validationErrors) {
+    const banner = document.getElementById('warnBanner');
+    if (!validationErrors?.length) {
+      banner.style.display = 'none';
+      return;
+    }
+    banner.style.display = 'block';
+    banner.textContent = `⚠️ ${validationErrors.length} linha(s) ignoradas por erros de validação.`;
+  }
+
+  // ─── Main fetch ────────────────────────────────────────────────────────────
+  async function carregarDados() {
+    if (isLoading) return;
+    setLoading(true);
+
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (API_KEY) headers['Authorization'] = `Bearer ${API_KEY}`;
+
+      const res = await fetch(`${API_BASE}/api/freight`, { headers });
+
+      if (res.status === 401) {
+        throw new Error('Acesso negado. Verifique as credenciais da aplicação.');
+      }
+      if (!res.ok) {
+        throw new Error(`Erro ${res.status}: ${res.statusText}`);
+      }
+
+      const json = await res.json();
+      const { data: records, meta } = json;
+
+      updateCards(records);
+      renderTable(records);
+      showWarnings(meta?.validationErrors);
+      setStatus(`${records.length} registros carregados`);
+      document.getElementById('lastUpdate').textContent =
+        'Atualizado em ' + new Date().toLocaleString('pt-BR');
+
+    } catch (err) {
+      setStatus('Falha ao carregar dados.', true);
+      document.getElementById('tableWrapper').innerHTML = `
+        <div class="state-box error">
+          <p>&#9888; ${err.message}</p>
+          <p style="margin-top:0.4rem;color:#6b7280">Tente novamente ou contate o suporte.</p>
+        </div>`;
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  // Auto-load on page open
+  carregarDados();
+</script>
+
+</body>
+</html>
